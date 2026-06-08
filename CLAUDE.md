@@ -2,7 +2,9 @@
 
 ## Current Status (as of 2026-06-09)
 **COMPLETE and working on hardware.**
-- Displays `HH:MM:SS` (green, Font 7 / 7-segment) + date line (cyan, Font 4)
+- Two clock modes, cycle by **tapping the touchscreen**:
+  - **Digital:** `HH:MM:SS` (green, Font 7) + date line (cyan, Font 4)
+  - **Analog:** circle face with white hour hand (5px), cyan minute hand (3px), red second hand (1px); efficient erase/redraw — no full screen clear per tick
 - WiFi connects to SSID `Phong Linh` (credentials in `src/main.cpp`)
 - NTP synced to `pool.ntp.org`, timezone ICT-7 (Ho Chi Minh City, UTC+7, no DST)
 - Color config confirmed working: `ILI9341_2_DRIVER` + `TFT_INVERSION_ON` + `TFT_BGR`
@@ -76,11 +78,13 @@ build_flags =
 ---
 
 ## Current `src/main.cpp` structure
-- `WIFI_SSID` / `WIFI_PASS` — hardcoded at top of file (do not move to header)
+- `WIFI_SSID` / `WIFI_PASS` — hardcoded at top (do not move to header)
 - `NTP_SERVER = "pool.ntp.org"`, `TZ_INFO = "ICT-7"`
 - `connectWiFi()` — shows "Connecting WiFi..." on screen, 20s timeout
 - `setup()` — init TFT → connect WiFi → `configTzTime()` → wait for NTP sync → clear screen
-- `loop()` — `getLocalTime()` → format `HH:MM:SS` and `Www DD Mon YYYY` → draw centered, 250ms refresh
+- `loop()` — polls touch (`tft.getTouch`) on rising edge → calls `switchMode()` → calls `drawDigital()` or `drawAnalog()`, 250ms refresh
+- `drawAnalog()` — erase/redraw hands only (not full screen); `firstDraw` flag skips erase on first frame; `drawHourMarkers()` repairs face after erase
+- `calcHand()` — polar→cartesian from clock center; `drawThickLine()` — N parallel lines perpendicular to the hand direction
 
 ---
 
