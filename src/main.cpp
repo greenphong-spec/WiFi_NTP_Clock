@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <TFT_eSPI.h>
+#include <XPT2046_Touchscreen.h>
+#include <SPI.h>
 #include <time.h>
 #include <math.h>
 
@@ -17,6 +19,15 @@ const char* NTP_SERVER = "pool.ntp.org";
 const char* TZ_INFO    = "ICT-7";
 
 TFT_eSPI tft = TFT_eSPI();
+
+// Touch on separate HSPI bus (2-USB CYD variant)
+#define TOUCH_SCLK 25
+#define TOUCH_MISO 39
+#define TOUCH_MOSI 32
+#define TOUCH_CS   33
+#define TOUCH_IRQ  36
+SPIClass touchSPI(HSPI);
+XPT2046_Touchscreen ts(TOUCH_CS, TOUCH_IRQ);
 
 enum ClockMode { MODE_DIGITAL, MODE_ANALOG };
 ClockMode clockMode = MODE_DIGITAL;
@@ -175,6 +186,10 @@ void setup() {
   tft.setRotation(1);
   tft.fillScreen(TFT_BLACK);
 
+  touchSPI.begin(TOUCH_SCLK, TOUCH_MISO, TOUCH_MOSI, TOUCH_CS);
+  ts.begin(touchSPI);
+  ts.setRotation(1);
+
   connectWiFi();
   configTzTime(TZ_INFO, NTP_SERVER);
 
@@ -202,8 +217,7 @@ void loop() {
   }
 
   // Tap anywhere to cycle between DIGITAL and ANALOG
-  uint16_t tx, ty;
-  bool touched = tft.getTouch(&tx, &ty);
+  bool touched = ts.touched();
   if (touched && !lastTouched) switchMode();
   lastTouched = touched;
 
