@@ -1,1 +1,5 @@
 .pio/
+.claude/
+
+# Real WiFi credentials — keep off GitHub. Template: src/secrets.example.h
+src/secrets.h

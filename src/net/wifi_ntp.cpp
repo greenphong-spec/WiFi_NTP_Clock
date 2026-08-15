@@ -6,44 +6,43 @@
 #include "../hal/display.h"
 
 void connectWiFi() {
+  uint32_t start = millis();
+
   tft.fillScreen(TFT_BLACK);
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
   tft.setTextDatum(MC_DATUM);
   tft.drawString("Connecting WiFi...", CX, CY, 2);
 
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);   // modem sleep adds latency to the NTP round trip
   WiFi.begin(WIFI_SSID, WIFI_PASS);
 
-  uint32_t start = millis();
+  // 50ms granularity: at the old 250ms we could overshoot the actual
+  // association by a fifth of a second for no reason.
   while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_TIMEOUT_MS) {
-    delay(250);
-    Serial.print(".");
+    delay(50);
   }
-  Serial.println();
 
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.print("WiFi OK, IP: ");
-    Serial.println(WiFi.localIP());
+    Serial.printf("[boot] WiFi OK in %lu ms, IP: %s\n",
+                  millis() - start, WiFi.localIP().toString().c_str());
   } else {
-    Serial.println("WiFi FAILED — check SSID/PASS");
+    Serial.printf("[boot] WiFi FAILED after %lu ms — check SSID/PASS\n",
+                  millis() - start);
   }
 }
 
-void syncNTP() {
-  configTzTime(TZ_INFO, NTP_SERVER);
+void startNTP() {
+  // Fire and forget. SNTP runs in the background and sets the system clock
+  // when the first reply lands; loop() picks it up on its next pass.
+  //
+  // The old syncNTP() blocked here instead, and getLocalTime()'s default
+  // timeout is 5000ms — with its extra delay(500) that cost 5.5s per failed
+  // attempt, up to 20 attempts. Measured startup was ~62s of dead screen.
+  configTzTime(TZ_INFO, NTP_SERVER, NTP_SERVER2, NTP_SERVER3);
 
   tft.fillScreen(TFT_BLACK);
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
   tft.setTextDatum(MC_DATUM);
   tft.drawString("Syncing time...", CX, CY, 2);
-
-  struct tm timeinfo;
-  int tries = 0;
-  while (!getLocalTime(&timeinfo) && tries < 20) {
-    delay(500);
-    Serial.print("t");
-    tries++;
-  }
-  Serial.println();
-  tft.fillScreen(TFT_BLACK);
 }
